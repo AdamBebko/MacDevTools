@@ -1,0 +1,13 @@
+# macOS finder/system cruft
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+Icon
+
+# Thumbnails / misc
+.fseventsd
+.TemporaryItems
+.VolumeIcon.icns
