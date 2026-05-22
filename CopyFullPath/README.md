@@ -18,19 +18,16 @@ Select three files and you get:
 
 ## Install (about 30 seconds)
 
-**Easiest — double-click:**
+**Easiest — double-click `../install.command`.** It installs the action *and* switches
+it on in the right-click menu for you. Done.
+
+**Manual alternative — double-click the workflow:**
 
 1. Double-click `Copy Full Path.workflow`.
 2. macOS asks whether to install the Quick Action. Click **Install**.
-3. Done. It now lives in your Services menu.
-
-**Manual alternative** (if double-click doesn't prompt):
-
-1. Open Finder and press **Shift-⌘-G**.
-2. Go to: `~/Library/Services`
-3. Drag `Copy Full Path.workflow` into that folder.
-
-(Or double-click `../install.command` to install every Quick Action at once.)
+3. **Turn it on:** right-click any file → **Quick Actions** → **Customize…**, then tick
+   **Copy Full Path**. (Installing alone leaves it *off* in the context menu on Ventura
+   and later — this step is what makes it appear. `install.command` does it for you.)
 
 ---
 
@@ -61,5 +58,8 @@ argument and `printf` prints one per line.
 
 - Works with names containing spaces or unusual characters.
 - Only appears when right-clicking in **Finder** (scoped via `NSRequiredContext`).
-- To uninstall: delete `~/Library/Services/Copy Full Path.workflow`, or double-click
-  `../uninstall.command`.
+- **Not showing up?** It's installed but disabled in the context menu. Either run
+  `../install.command`, or enable it via right-click → **Quick Actions** →
+  **Customize…**. Then relaunch Finder (`killall Finder`) if needed.
+- To uninstall: double-click `../uninstall.command` (removes the action and its toggle),
+  or manually delete `~/Library/Services/Copy Full Path.workflow`.

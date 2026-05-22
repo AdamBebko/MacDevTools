@@ -25,9 +25,10 @@ Or run it from the repo root:
 ./install.command
 ```
 
-This copies every `*.workflow` bundle in the repo into `~/Library/Services` and
-refreshes the Services registry. If the items don't appear in the right-click menu
-right away, relaunch Finder with `killall Finder`.
+This copies every `*.workflow` bundle into `~/Library/Services`, **switches it on in
+Finder's right-click menu**, and relaunches Finder so it shows up immediately. (That
+last part matters: on Ventura and later, a newly-installed file Quick Action defaults
+to *off* in the context menu — see "The right-click toggle" below.)
 
 To remove them again, double-click `uninstall.command`, or run:
 
@@ -35,10 +36,25 @@ To remove them again, double-click `uninstall.command`, or run:
 ./uninstall.command
 ```
 
+Uninstall removes the bundles and clears their right-click toggle too.
+
 ## Install just one tool
 
 Open the tool's folder and double-click its `.workflow` bundle, then click
-**Install** when macOS prompts. See the tool's own README for details.
+**Install** when macOS prompts. Note: this does **not** flip the right-click toggle for
+you — see below. Running `install.command` is the turnkey path.
+
+---
+
+## The right-click toggle
+
+Copying a `.workflow` into `~/Library/Services` *registers* it, but on modern macOS a
+file Quick Action starts **disabled** in the Finder context menu. To turn it on by
+hand: right-click a file → **Quick Actions** → **Customize…**, then tick the action.
+
+`install.command` does this automatically by setting `ContextMenu = 1` for each action
+under `NSServicesStatus` in the `pbs` Services preferences (`uninstall.command` clears
+it). That's the same flag the Customize panel writes.
 
 ---
 
