@@ -40,6 +40,9 @@ it on in the right-click menu for you. Done.
 Tip: assign a keyboard shortcut under **System Settings → Keyboard → Keyboard
 Shortcuts… → Services → Files and Folders → Copy Full Path**.
 
+Tired of the **Quick Actions** submenu? [Copy Full Path (toolbar)](../CopyFullPathToolbar/)
+is the same action as a one-click button in the Finder toolbar.
+
 ---
 
 ## How it works

@@ -9,6 +9,7 @@ self-contained Automator workflow you can install with a double-click or a scrip
 | --- | --- |
 | [Copy Full Path](CopyFullPath/) | Right-click file(s)/folder(s) in Finder → copy their full paths to the clipboard, one per line. |
 | [Save Console Log](SaveConsoleLog/) | Select text in any app → save it to a timestamped `console-*.log` in `~/Downloads`. Built for grabbing Safari console output. |
+| [Copy Full Path (toolbar)](CopyFullPathToolbar/) | The same path-copying, as a one-click button you drag into the Finder toolbar — no right-click menu at all. |
 
 Each tool has its own README with full details.
 
@@ -29,6 +30,9 @@ This copies every `*.workflow` bundle into `~/Library/Services`, **switches it o
 Finder's right-click menu**, and relaunches Finder so it shows up immediately. (That
 last part matters: on Ventura and later, a newly-installed file Quick Action defaults
 to *off* in the context menu — see "The right-click toggle" below.)
+
+It also compiles every `*.applescript` source into an app in `~/Applications`, ready to
+⌘-drag into the Finder toolbar — see [Copy Full Path (toolbar)](CopyFullPathToolbar/).
 
 To remove them again, double-click `uninstall.command`, or run:
 
@@ -71,10 +75,22 @@ They live in `~/Library/Services` once installed. macOS reads that folder via th
 pasteboard server (`pbs`); the install/uninstall scripts call `pbs -flush` so changes
 show up without a logout.
 
+Each `.applescript` is plain source that `install.command` compiles with `osacompile`
+into an app bundle in `~/Applications`. Those aren't Services at all — they're normal
+apps, which is what lets them live in the Finder toolbar. A `<name>.icns` sitting next
+to the source becomes the app's icon.
+
+## Why toolbar buttons?
+
+Services always land inside Finder's **Quick Actions** submenu; macOS offers no way to
+promote one to the top level of the right-click menu. (That needs a Finder Sync app
+extension — a signed app bundle with an embedded extension the user enables in System
+Settings.) A toolbar button sidesteps the menu entirely and takes one click.
+
 ## Requirements
 
 - macOS (built and tested on macOS 26).
-- No dependencies — only system tools (`pbcopy`, `printf`, Automator).
+- No dependencies — only system tools (`pbcopy`, `printf`, `osacompile`, Automator).
 
 ## License
 

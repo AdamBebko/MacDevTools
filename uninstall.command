@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 #
 # Remove the Quick Actions shipped by this repo from ~/Library/Services and
-# clear their Finder context-menu toggle from the `pbs` Services preferences.
-# Only bundles whose names match those in this repo are touched.
+# clear their Finder context-menu toggle from the `pbs` Services preferences,
+# plus any toolbar apps built into ~/Applications. Only bundles whose names
+# match those in this repo are touched.
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVICES_DIR="$HOME/Library/Services"
+APPS_DIR="$HOME/Applications"
 PBS_PLIST="$HOME/Library/Preferences/pbs.plist"
 PB="/usr/libexec/PlistBuddy"
 
@@ -40,6 +42,16 @@ while IFS= read -r -d '' wf; do
 	fi
 done < <(find "$SCRIPT_DIR" -maxdepth 2 -type d -name '*.workflow' -print0)
 
+deleted=0
+while IFS= read -r -d '' src; do
+	app="$APPS_DIR/$(basename "$src" .applescript).app"
+	if [ -d "$app" ]; then
+		echo "Removing: $(basename "$app")"
+		rm -rf "$app"
+		deleted=$((deleted + 1))
+	fi
+done < <(find "$SCRIPT_DIR" -maxdepth 2 -type f -name '*.applescript' -print0)
+
 # Drop cfprefsd's cache, refresh the Services registry, relaunch Finder.
 killall cfprefsd >/dev/null 2>&1 || true
 /System/Library/CoreServices/pbs -flush >/dev/null 2>&1 || true
@@ -47,3 +59,7 @@ killall Finder >/dev/null 2>&1 || true
 
 echo
 echo "Removed $removed Quick Action(s) from $SERVICES_DIR."
+if [ "$deleted" -gt 0 ]; then
+	echo "Removed $deleted toolbar app(s) from $APPS_DIR."
+	echo "Any leftover toolbar button: right-click the Finder toolbar -> Customize Toolbar..."
+fi
