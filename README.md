@@ -78,7 +78,8 @@ show up without a logout.
 Each `.applescript` is plain source that `install.command` compiles with `osacompile`
 into an app bundle in `~/Applications`. Those aren't Services at all — they're normal
 apps, which is what lets them live in the Finder toolbar. A `<name>.icns` sitting next
-to the source becomes the app's icon.
+to the source becomes the app's icon; an `Assets.car` beside it goes in too, which is
+what gives an icon separate light and dark versions (`.icns` can't hold both).
 
 ## Why toolbar buttons?
 

@@ -54,15 +54,31 @@ enable_in_context_menu() {
 # Fiddlier than it looks. osacompile names the icon file after the kind of
 # applet it built -- "applet.icns" for a plain script, "droplet.icns" when the
 # script has an `on open` handler -- so read the name out of the bundle rather
-# than guessing. And on modern macOS the stub also ships an asset catalog whose
-# icon WINS over CFBundleIconFile, so the catalog has to go or the stock
-# AppleScript icon shows through no matter what you write to the .icns.
+# than guessing.
+#
+# The stub also ships an asset catalog, and on modern macOS the catalog's icon
+# WINS over CFBundleIconFile: write the prettiest .icns you like and the stock
+# AppleScript droplet still shows through. So the stub's catalog always goes.
+# If the tool ships one of its own it takes the empty seat, which is what gets
+# you separate light and dark icons -- .icns holds a single image per size and
+# has no notion of appearance. Systems too old to read the catalog fall back to
+# the .icns, so both go in.
 set_applet_icon() {
-	local app="$1" icon="$2" info="$app/Contents/Info.plist" iconFile
+	local app="$1" icon="$2" catalog="${3:-}" info="$app/Contents/Info.plist" iconFile name
 	iconFile="$("$PB" -c "Print :CFBundleIconFile" "$info" 2>/dev/null || echo applet)"
 	cp "$icon" "$app/Contents/Resources/${iconFile%.icns}.icns"
+
 	rm -f "$app/Contents/Resources/Assets.car"
-	"$PB" -c "Delete :CFBundleIconName" "$info" >/dev/null 2>&1 || true
+	if [ -n "$catalog" ] && [ -f "$catalog" ]; then
+		cp "$catalog" "$app/Contents/Resources/Assets.car"
+		# CFBundleIconName names an icon *inside* the catalog; actool named it
+		# after the .icon source, which shares its name with the .icns.
+		name="$(basename "$icon" .icns)"
+		"$PB" -c "Add :CFBundleIconName string \"$name\"" "$info" >/dev/null 2>&1 || true
+		"$PB" -c "Set :CFBundleIconName \"$name\"" "$info" >/dev/null 2>&1 || true
+	else
+		"$PB" -c "Delete :CFBundleIconName" "$info" >/dev/null 2>&1 || true
+	fi
 }
 
 # Compile an .applescript source into an app bundle in ~/Applications. The app
@@ -81,11 +97,15 @@ build_applet() {
 	local reason="$name reads the current Finder selection."
 	"$PB" -c "Add :NSAppleEventsUsageDescription string \"$reason\"" "$info" >/dev/null 2>&1 || true
 	"$PB" -c "Set :NSAppleEventsUsageDescription \"$reason\"" "$info" >/dev/null 2>&1 || true
-	# Use the tool's own icon if it ships one ("<name>.icns" beside the source);
-	# otherwise fall back to a stock system icon.
+	# Use the tool's own icon if it ships one ("<name>.icns" beside the source,
+	# plus an "Assets.car" if it has light/dark variants); otherwise fall back to
+	# a stock system icon.
 	icon="$(dirname "$src")/$name.icns"
-	[ -f "$icon" ] || icon="$APPLET_ICON"
-	[ -f "$icon" ] && set_applet_icon "$app" "$icon"
+	if [ -f "$icon" ]; then
+		set_applet_icon "$app" "$icon" "$(dirname "$src")/Assets.car"
+	elif [ -f "$APPLET_ICON" ]; then
+		set_applet_icon "$app" "$APPLET_ICON"
+	fi
 
 	# Editing the bundle invalidates the applet stub's signature -- re-sign ad-hoc.
 	codesign --force --sign - "$app" >/dev/null 2>&1 || true

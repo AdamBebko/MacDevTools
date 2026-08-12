@@ -60,15 +60,34 @@ Output is identical to the Quick Action's — POSIX paths, one per line, trailin
 
 ## The icon
 
-`Copy Full Path.icns` — a clipboard with a path separator on it. It's committed, so
-installing needs nothing but the repo. To change it, edit and re-run the generator
-(needs Xcode or the Command Line Tools for `swift`):
+A clipboard with a path separator knocked out of it, in light and dark versions.
+Everything is committed, so installing needs nothing but the repo. To change it, edit
+and re-run the generator:
 
 ```sh
 swift make-icon.swift
 ```
 
-Two things make custom applet icons less obvious than they look, both handled in
+That needs the **full Xcode**, not just the Command Line Tools — the Command Line Tools
+ship no `actool`. Three files come out, all committed:
+
+| File | What it is |
+| --- | --- |
+| `Copy Full Path.icon` | The source. One glyph layer over a coloured fill; opens in Xcode's Icon Composer if you'd rather tweak it by hand. |
+| `Assets.car` | Compiled from it. Holds the light, dark and tinted renditions macOS 26 picks between. |
+| `Copy Full Path.icns` | Flat fallback for macOS 25 and earlier. |
+
+### Why two formats
+
+`.icns` holds exactly one image per size and has no notion of appearance, so a single
+file has to serve both modes — there is no dark variant to put in it. macOS 26 derives
+genuinely separate light, dark and tinted versions from an `.icon`: you supply the glyph,
+the system re-renders the fill per appearance and leaves the white glyph alone. Older
+systems can't read that, so they fall back to the `.icns` and get the light one.
+
+### Getting the icon to stick
+
+Three things make custom applet icons less obvious than they look, all handled in
 `install.command`:
 
 - `osacompile` names the icon file after what it built — `applet.icns` for a plain
@@ -76,12 +95,18 @@ Two things make custom applet icons less obvious than they look, both handled in
   The installer reads `CFBundleIconFile` instead of guessing.
 - The applet stub also ships an `Assets.car`, and on modern macOS that asset catalog
   **beats** `CFBundleIconFile`. Write the prettiest `.icns` you like and the stock
-  AppleScript droplet still shows. The installer deletes the catalog and the matching
-  `CFBundleIconName` key.
+  AppleScript droplet still shows. The stub's catalog has to go; ours goes in its place,
+  with `CFBundleIconName` pointed at it.
+- `actool` only treats an `.icon` as *the app icon* when `--app-icon` matches its
+  filename — otherwise it quietly compiles a catalog with no appearance variants and no
+  `.icns` at all. That's why the name is threaded through `make-icon.swift` as one
+  constant.
 
 Design notes: Finder draws toolbar icons around 32pt, where detailed SF Symbols
 (`doc.on.clipboard` and friends) smear into noise. A filled plate with one high-contrast
-mark survives the downscale.
+mark survives the downscale. The separator is knocked *out* of the plate rather than
+painted on, so it picks up whichever fill sits behind it and stays legible after the
+system recolours that fill for dark mode.
 
 ---
 

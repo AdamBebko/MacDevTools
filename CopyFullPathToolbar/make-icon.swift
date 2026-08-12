@@ -1,84 +1,190 @@
-// Regenerates "Copy Full Path.icns" -- the icon for the Finder toolbar button.
+// Regenerates the Finder toolbar button's icon.
 //
 //     swift make-icon.swift
 //
-// Only needed if you want to change the icon; the generated .icns is committed,
-// and install.command just copies it into the app bundle. Requires Xcode or the
-// Command Line Tools for `swift` (AppKit does the drawing, iconutil packs it).
+// Only needed if you want to change the icon; everything it produces is
+// committed, so installing needs nothing but the repo. Requires the full Xcode
+// (AppKit draws the glyph, `actool` packs the icon) -- Command Line Tools alone
+// ship no actool.
 //
-// The design: SF Symbol "clipboard.fill" in white on a blue squircle, with a
-// path separator knocked out of the plate. At the 32pt size Finder actually
-// draws in the toolbar, busier symbols (doc.on.clipboard and friends) turn to
-// mush -- the plate-plus-slash silhouette still reads.
+// Outputs, all beside this file:
+//
+//   Copy Full Path.icon   the source: one glyph layer over a coloured fill.
+//                         Openable in Xcode's Icon Composer to tweak by hand.
+//   Assets.car            compiled from it. Holds the light, dark and tinted
+//                         renditions macOS 26 picks between.
+//   Copy Full Path.icns   flat fallback for macOS 25 and earlier, which has no
+//                         appearance variants -- one image for both modes.
+//
+// The design: a clipboard plate with a path separator knocked clean out of it,
+// so the separator shows whatever colour the plate is sitting on. At the 32pt
+// size Finder actually draws in the toolbar, busier symbols (doc.on.clipboard
+// and friends) turn to mush -- the plate-plus-slash silhouette still reads.
+//
+// Why an .icon and not just an .icns: .icns holds exactly one image per size,
+// so a single file has to serve both appearances. The .icon format is what
+// macOS 26 uses to derive genuinely separate light and dark versions (plus the
+// tinted one) from the same layer -- the system re-renders the fill per
+// appearance and leaves the white glyph alone.
 
 import AppKit
+import Foundation
 
-let outICNS = "Copy Full Path.icns"
-let workDir = NSTemporaryDirectory() + "copyfullpath-icon.iconset"
+// actool only treats an .icon as the app icon when --app-icon matches its name,
+// and it names its output after that too -- so this one string drives the .icon
+// source, the .icns, and the CFBundleIconName the installer writes.
+let iconName = "Copy Full Path"
+let iconDir = "\(iconName).icon"
+let assetsDir = "\(iconDir)/Assets"
+let glyphName = "clipboard.png"
+let outICNS = "\(iconName).icns"
 
-let tintTop = NSColor(srgbRed: 0.36, green: 0.64, blue: 0.96, alpha: 1)
-let tintBottom = NSColor(srgbRed: 0.13, green: 0.36, blue: 0.82, alpha: 1)
+// Base colour of the plate the system builds the fill from. It derives the
+// gradient, and the darker variant for dark mode, from this one value.
+let tint = (r: 0.16, g: 0.42, b: 0.88)
 
-func render(_ size: CGFloat) -> NSBitmapImageRep {
-    let px = Int(size)
+// Icon Composer works on a 1024pt canvas that the icon shape fills edge to
+// edge -- no manual inset here, unlike a hand-drawn .icns.
+let canvas: CGFloat = 1024
+
+func renderGlyph() throws -> Data {
+    let px = Int(canvas)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
                                isPlanar: false, colorSpaceName: .deviceRGB,
                                bytesPerRow: 0, bitsPerPixel: 0)!
-    rep.size = NSSize(width: size, height: size)
+    rep.size = NSSize(width: canvas, height: canvas)
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     NSGraphicsContext.current?.imageInterpolation = .high
 
-    // Squircle, inset to leave the breathing room macOS app icons expect.
-    let inset = size * 0.09
-    let tile = NSRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
-    let corner = tile.width * 0.2237
-    let squircle = NSBezierPath(roundedRect: tile, xRadius: corner, yRadius: corner)
-    NSGradient(colors: [tintTop, tintBottom])!.draw(in: squircle, angle: -90)
-
-    let config = NSImage.SymbolConfiguration(pointSize: tile.width * 0.62, weight: .regular)
+    let config = NSImage.SymbolConfiguration(pointSize: canvas * 0.52, weight: .regular)
         .applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
     guard let clipboard = NSImage(systemSymbolName: "clipboard.fill", accessibilityDescription: nil)?
         .withSymbolConfiguration(config) else {
-        FileHandle.standardError.write("missing SF Symbol: clipboard.fill\n".data(using: .utf8)!)
-        exit(1)
+        throw Err("missing SF Symbol: clipboard.fill")
     }
     let symSize = clipboard.size
-    let symRect = NSRect(x: (size - symSize.width) / 2, y: (size - symSize.height) / 2,
+    let symRect = NSRect(x: (canvas - symSize.width) / 2, y: (canvas - symSize.height) / 2,
                          width: symSize.width, height: symSize.height)
     clipboard.draw(in: symRect)
 
-    // The "/" sits in the plate's lower body so it clears the clip at the top.
-    let font = NSFont.monospacedSystemFont(ofSize: tile.width * 0.34, weight: .bold)
+    // Knock the "/" out of the plate rather than painting it on: the hole picks
+    // up the fill behind it, so it stays legible when the system recolours that
+    // fill for dark mode. It sits in the plate's lower body to clear the clip.
+    let font = NSFont.monospacedSystemFont(ofSize: canvas * 0.29, weight: .bold)
     let slash = NSAttributedString(string: "/", attributes: [.font: font,
-                                                            .foregroundColor: tintBottom])
+                                                             .foregroundColor: NSColor.white])
     let slashSize = slash.size()
+    NSGraphicsContext.current?.compositingOperation = .destinationOut
     slash.draw(at: NSPoint(x: symRect.midX - slashSize.width / 2,
                            y: symRect.minY + symRect.height * 0.20))
-    return rep
+
+    guard let png = rep.representation(using: .png, properties: [:]) else {
+        throw Err("could not encode glyph PNG")
+    }
+    return png
 }
 
-let fm = FileManager.default
-try? fm.removeItem(atPath: workDir)
-try fm.createDirectory(atPath: workDir, withIntermediateDirectories: true)
-
-for (name, size) in [("icon_16x16", 16.0), ("icon_16x16@2x", 32.0),
-                     ("icon_32x32", 32.0), ("icon_32x32@2x", 64.0),
-                     ("icon_128x128", 128.0), ("icon_128x128@2x", 256.0),
-                     ("icon_256x256", 256.0), ("icon_256x256@2x", 512.0),
-                     ("icon_512x512", 512.0), ("icon_512x512@2x", 1024.0)] {
-    let png = render(size).representation(using: .png, properties: [:])!
-    try png.write(to: URL(fileURLWithPath: "\(workDir)/\(name).png"))
+struct Err: Error, CustomStringConvertible {
+    let description: String
+    init(_ d: String) { description = d }
 }
 
-let iconutil = Process()
-iconutil.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
-iconutil.arguments = ["-c", "icns", workDir, "-o", outICNS]
-try iconutil.run()
-iconutil.waitUntilExit()
-try? fm.removeItem(atPath: workDir)
+func run(_ launchPath: String, _ args: [String]) throws {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: launchPath)
+    p.arguments = args
+    p.standardOutput = FileHandle.nullDevice
+    try p.run()
+    p.waitUntilExit()
+    guard p.terminationStatus == 0 else {
+        throw Err("\(URL(fileURLWithPath: launchPath).lastPathComponent) failed (\(p.terminationStatus))")
+    }
+}
 
-guard iconutil.terminationStatus == 0 else { exit(iconutil.terminationStatus) }
-print("wrote \(outICNS)")
+func actoolPath() throws -> String {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+    p.arguments = ["--find", "actool"]
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    p.standardError = FileHandle.nullDevice
+    try p.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    let path = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    guard p.terminationStatus == 0, !path.isEmpty else {
+        throw Err("""
+            no actool found. It ships with Xcode, not the Command Line Tools.
+            Install Xcode, then: sudo xcode-select -s /Applications/Xcode.app
+            """)
+    }
+    return path
+}
+
+do {
+    let fm = FileManager.default
+    try? fm.removeItem(atPath: iconDir)
+    try fm.createDirectory(atPath: assetsDir, withIntermediateDirectories: true)
+    try renderGlyph().write(to: URL(fileURLWithPath: "\(assetsDir)/\(glyphName)"))
+
+    let fill = String(format: "extended-srgb:%.5f,%.5f,%.5f,1.00000", tint.r, tint.g, tint.b)
+    let json = """
+        {
+          "fill" : {
+            "automatic-gradient" : "\(fill)"
+          },
+          "groups" : [
+            {
+              "layers" : [
+                {
+                  "image-name" : "\(glyphName)",
+                  "name" : "clipboard"
+                }
+              ],
+              "shadow" : {
+                "kind" : "neutral",
+                "opacity" : 0.5
+              }
+            }
+          ],
+          "supported-platforms" : {
+            "circles" : [
+              "watchOS"
+            ],
+            "squares" : [
+              "iOS",
+              "macOS"
+            ]
+          }
+        }
+
+        """
+    try json.write(toFile: "\(iconDir)/icon.json", atomically: true, encoding: .utf8)
+
+    // actool insists on writing into a directory; it emits Assets.car plus a
+    // flattened AppIcon.icns for systems that can't read the catalog.
+    let staging = NSTemporaryDirectory() + "copyfullpath-icon-build"
+    try? fm.removeItem(atPath: staging)
+    try fm.createDirectory(atPath: staging, withIntermediateDirectories: true)
+    try run(try actoolPath(), [
+        iconDir,
+        "--compile", staging,
+        "--platform", "macosx",
+        "--minimum-deployment-target", "13.0",
+        "--app-icon", iconName,
+        "--output-partial-info-plist", "\(staging)/partial.plist",
+    ])
+
+    for name in ["Assets.car", outICNS] {
+        try? fm.removeItem(atPath: name)
+        try fm.moveItem(atPath: "\(staging)/\(name)", toPath: name)
+    }
+    try? fm.removeItem(atPath: staging)
+    print("wrote \(iconDir), Assets.car, \(outICNS)")
+} catch {
+    FileHandle.standardError.write("\(error)\n".data(using: .utf8)!)
+    exit(1)
+}
